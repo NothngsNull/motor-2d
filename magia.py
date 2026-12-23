@@ -18,7 +18,7 @@ class BolaEnergia:
             self.activa = False
 
     def toca(self, enemigo):
-        distancia = ajustes.ENERGIA_RADIO + ajustes.TAMANO_ENEMIGO / 2
+        distancia = ajustes.ENERGIA_RADIO + enemigo.tamano / 2
         return self.posicion.distance_to(enemigo.posicion) < distancia
 
     def dibujar(self, pantalla):

@@ -117,9 +117,9 @@ class Cubo:
         if self.golpe_restante <= 0 or enemigo in self.golpeados:
             return False
         hacia = enemigo.posicion - self.posicion
-        if hacia.length() > ajustes.GOLPE_ALCANCE + ajustes.TAMANO_ENEMIGO / 2:
+        if hacia.length() > ajustes.GOLPE_ALCANCE + enemigo.tamano / 2:
             return False
-        pegado = hacia.length() < ajustes.TAMANO_CUBO
+        pegado = hacia.length() < (ajustes.TAMANO_CUBO + enemigo.tamano) / 2
         # angle_to puede dar valores fuera de -180..180; esto los lleva a ese rango.
         angulo = (self.direccion_golpe.angle_to(hacia) + 180) % 360 - 180
         if not pegado and abs(angulo) > ajustes.GOLPE_ANGULO:
@@ -132,6 +132,11 @@ class Cubo:
             return
         self.vida -= 1
         self.invulnerable = ajustes.INVULNERABLE
+
+    def recibir_golpe_mortal(self):
+        """Solo el dash salva de este golpe."""
+        if self.dash_restante <= 0:
+            self.vida = 0
 
     # --- Lógica ---
 

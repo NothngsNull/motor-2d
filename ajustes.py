@@ -56,6 +56,22 @@ ENEMIGOS_PRIMERA_OLEADA = 4
 ENEMIGOS_POR_OLEADA = 2  # cuántos más aparecen en cada oleada
 TIEMPO_ENTRE_ENEMIGOS = 0.5
 DESCANSO_ENTRE_OLEADAS = 2.0
+OLEADAS_POR_DESCANSO = 5  # en la 0, 5, 10... se abre la puerta a la aldea
+OLEADA_INICIAL = 0  # pon 9 para que la primera oleada sea la del jefe
+
+# Jefe
+OLEADAS_POR_JEFE = 10
+TAMANO_JEFE = 90
+JEFE_VIDA = 80
+JEFE_VELOCIDAD = 130
+JEFE_DISTANCIA_ATAQUE = 125  # a esta distancia empieza el aviso
+JEFE_AVISO = 0.7  # tiempo para escapar del círculo
+JEFE_RADIO_GOLPE = 150
+JEFE_DESCANSO = 1.1
+
+# Dinero
+MONEDAS_INICIALES = 0
+PRECIO_CASA = 300
 
 # Lugares de "???" (posición en la pantalla)
 LUGAR_RADIO = 38
@@ -81,6 +97,9 @@ COLOR_CUBO = (90, 200, 250)
 COLOR_DASH = (255, 255, 255)
 COLOR_ESPERA = (60, 120, 155)
 COLOR_ENEMIGO = (235, 90, 90)
+COLOR_JEFE = (120, 40, 70)
+COLOR_MONEDA = (250, 205, 90)
+COLOR_MADERA = (122, 88, 58)
 COLOR_ENERGIA = (190, 130, 255)
 COLOR_PASTO = (38, 62, 48)
 COLOR_CAMINO = (104, 88, 66)

@@ -1,4 +1,6 @@
-"""Las pantallas del juego: los escenarios. Camino: ??? -> Aldea -> Afueras."""
+"""Las pantallas del juego: los escenarios. Camino: ??? -> Aldea -> Afueras.
+
+La casa que se compra en la aldea lleva al Hogar."""
 
 from functools import lru_cache
 
@@ -6,9 +8,9 @@ import pygame
 
 import ajustes
 from cubo import Cubo
-from enemigo import Enemigo, separar
+from enemigo import Enemigo, Jefe, separar
 from magia import BolaEnergia
-from npc import Npc
+from npc import Lugar, Npc
 
 CONFIRMAR = (pygame.K_RETURN, pygame.K_KP_ENTER)
 
@@ -27,6 +29,9 @@ def texto(pantalla, mensaje, tamano, y, color=ajustes.COLOR_TEXTO, x=ajustes.ANC
 class Escenario:
     """Lo común a todos los escenarios: el cubo, la magia y los mensajes."""
 
+    ALTURA_MONEDAS = 24
+    ALTURA_MENSAJE = 130
+
     def __init__(self, motor, partida):
         self.motor = motor
         self.partida = partida
@@ -34,6 +39,7 @@ class Escenario:
         self.bolas = []
         self.espera_energia = 0.0
         self.mensaje = ""
+        self.color_mensaje = ajustes.COLOR_TEXTO
         self.mensaje_restante = 0.0
 
     def evento(self, evento):
@@ -52,8 +58,9 @@ class Escenario:
             self.bolas.append(BolaEnergia(self.cubo.posicion, self.cubo.mirando))
             self.espera_energia = ajustes.ENERGIA_ESPERA
 
-    def anunciar(self, mensaje):
+    def anunciar(self, mensaje, color=ajustes.COLOR_TEXTO):
         self.mensaje = mensaje
+        self.color_mensaje = color
         self.mensaje_restante = ajustes.MENSAJE_DURACION
 
     def actualizar(self, dt):
@@ -74,11 +81,18 @@ class Escenario:
         self.cubo.dibujar(pantalla)
         self._dibujar_barras(pantalla)
         if self.mensaje_restante > 0:
-            texto(pantalla, self.mensaje, 48, 130, ajustes.COLOR_ENERGIA)
+            ancho, alto = fuente(44).size(self.mensaje)
+            fondo = pygame.Rect(0, 0, ancho + 40, alto + 20)
+            fondo.center = (ajustes.ANCHO / 2, self.ALTURA_MENSAJE)
+            pygame.draw.rect(pantalla, ajustes.COLOR_VACIO, fondo, border_radius=8)
+            texto(pantalla, self.mensaje, 44, self.ALTURA_MENSAJE, self.color_mensaje)
 
     def _dibujar_barras(self, pantalla):
-        """Stamina y, si hay magia, mana. Arriba a la derecha."""
+        """Monedas a la izquierda; stamina y, si hay magia, mana a la derecha."""
         cubo = self.cubo
+        pygame.draw.circle(pantalla, ajustes.COLOR_MONEDA, (29, self.ALTURA_MONEDAS), 8)
+        imagen = fuente(26).render(str(self.partida.monedas), True, ajustes.COLOR_TEXTO)
+        pantalla.blit(imagen, imagen.get_rect(midleft=(44, self.ALTURA_MONEDAS)))
         color = ajustes.COLOR_ENEMIGO if cubo.aviso_stamina > 0 else ajustes.COLOR_STAMINA
         self._dibujar_barra(pantalla, 18, "Stamina", cubo.stamina / ajustes.STAMINA_MAXIMA, color)
         if self.partida.magia:
@@ -100,7 +114,7 @@ class Desconocido(Escenario):
     def __init__(self, motor, partida, recien_nacido=True):
         super().__init__(motor, partida)
         if recien_nacido and partida.magia:
-            self.anunciar("¡Has despertado magia!")
+            self.anunciar("¡Has despertado magia!", ajustes.COLOR_ENERGIA)
 
     def evento(self, evento):
         if evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE:
@@ -115,7 +129,7 @@ class Desconocido(Escenario):
         super().actualizar(dt)
         if not self.partida.magia and self._pisa(ajustes.ALTAR_MAGIA):
             self.partida.magia = True
-            self.anunciar("¡Has despertado magia!")
+            self.anunciar("¡Has despertado magia!", ajustes.COLOR_ENERGIA)
         if self._pisa(ajustes.PORTAL_MUNDO):
             self.motor.cambiar_escena(Aldea(self.motor, self.partida))
 
@@ -138,6 +152,7 @@ class Desconocido(Escenario):
 class Aldea(Escenario):
     """Primera parte de Mundo: zona tranquila con casas y NPC."""
 
+    ALTURA_MENSAJE = 345  # más abajo, para no tapar la casa en venta
     CASAS = [
         pygame.Rect(110, 60, 170, 120),
         pygame.Rect(400, 60, 160, 115),
@@ -146,9 +161,19 @@ class Aldea(Escenario):
         pygame.Rect(480, 375, 170, 115),
     ]
 
-    def __init__(self, motor, partida, desde_afueras=False):
+    CASA_EN_VENTA = CASAS[1]
+    DESDE_PORTAL = (80, 270)
+    DESDE_AFUERAS = (ajustes.ANCHO - 90, 270)
+    DESDE_CASA = (480, 215)
+
+    def __init__(self, motor, partida, entrada=DESDE_PORTAL):
         super().__init__(motor, partida)
-        self.cubo.posicion.x = ajustes.ANCHO - 90 if desde_afueras else 80
+        self.cubo.posicion.update(entrada)
+        self.tablero = Lugar(pygame.Rect(840, 385, 70, 46))
+        self.tablero_abierto = False
+        puerta = pygame.Rect(0, 0, 28, 38)
+        puerta.midbottom = self.CASA_EN_VENTA.midbottom
+        self.casa = Lugar(puerta)
         # Para darle una frase propia a un NPC: Npc(x, y, color, "Hola")
         self.npcs = [
             Npc(340, 190, (240, 200, 90)),
@@ -159,25 +184,54 @@ class Aldea(Escenario):
         ]
         self.hablando = None
 
-    def _npc_cercano(self):
-        cercano = min(self.npcs, key=lambda npc: npc.posicion.distance_to(self.cubo.posicion))
+    def _cercano(self):
+        """El NPC o lugar más próximo, si está al alcance."""
+        opciones = self.npcs + [self.tablero, self.casa]
+        cercano = min(opciones, key=lambda cosa: cosa.posicion.distance_to(self.cubo.posicion))
         if cercano.posicion.distance_to(self.cubo.posicion) < ajustes.DISTANCIA_HABLAR:
             return cercano
         return None
 
     def evento(self, evento):
-        if evento.type == pygame.KEYDOWN and evento.key == pygame.K_f:
-            self.hablando = None if self.hablando else self._npc_cercano()
+        if self.tablero_abierto:
+            if evento.type == pygame.KEYDOWN and evento.key in (pygame.K_f, pygame.K_ESCAPE):
+                self.tablero_abierto = False
+        elif evento.type == pygame.KEYDOWN and evento.key == pygame.K_f:
+            self._interactuar()
         else:
             super().evento(evento)
 
+    def _interactuar(self):
+        cercano = self._cercano()
+        if self.hablando:
+            self.hablando = None
+        elif cercano is self.tablero:
+            self.tablero_abierto = True
+        elif cercano is self.casa:
+            self._usar_casa()
+        else:
+            self.hablando = cercano
+
+    def _usar_casa(self):
+        faltan = ajustes.PRECIO_CASA - self.partida.monedas
+        if self.partida.casa:
+            self.motor.cambiar_escena(Hogar(self.motor, self.partida))
+        elif faltan > 0:
+            self.anunciar(f"Te faltan {faltan} monedas")
+        else:
+            self.partida.monedas -= ajustes.PRECIO_CASA
+            self.partida.casa = True
+            self.anunciar("¡Hogar desbloqueado!", ajustes.COLOR_MONEDA)
+
     def actualizar(self, dt):
+        if self.tablero_abierto:
+            return
         super().actualizar(dt)
-        solidos = self.CASAS + [npc.zona for npc in self.npcs]
+        solidos = self.CASAS + [npc.zona for npc in self.npcs] + [self.tablero.zona]
         for solido in solidos:
             self.cubo.chocar(solido)
         self.bolas = [bola for bola in self.bolas if not any(s.collidepoint(bola.posicion) for s in solidos)]
-        if self.hablando is not self._npc_cercano():
+        if self.hablando is not self._cercano():
             self.hablando = None  # te alejaste
         if self.cubo.cruza_puerta(derecha=True):
             self.motor.cambiar_escena(Afueras(self.motor, self.partida))
@@ -198,6 +252,14 @@ class Aldea(Escenario):
             puerta = pygame.Rect(0, 0, 28, 38)
             puerta.midbottom = casa.midbottom
             pygame.draw.rect(pantalla, ajustes.COLOR_CERCA, puerta)
+        letrero = "Tu casa" if self.partida.casa else f"En venta: {ajustes.PRECIO_CASA}"
+        venta = self.CASA_EN_VENTA
+        texto(pantalla, letrero, 24, venta.top + 18, ajustes.COLOR_MONEDA, venta.centerx)
+        tablero = self.tablero.zona
+        pygame.draw.rect(pantalla, ajustes.COLOR_MADERA, tablero, border_radius=4)
+        for i in range(3):
+            pygame.draw.rect(pantalla, ajustes.COLOR_TEXTO, (tablero.x + 8 + i * 19, tablero.y + 10, 15, 22))
+        texto(pantalla, "Misiones", 24, tablero.top - 14, x=tablero.centerx)
         for npc in self.npcs:
             npc.dibujar(pantalla)
 
@@ -205,43 +267,131 @@ class Aldea(Escenario):
         super().dibujar(pantalla)
         texto(pantalla, "Aldea", 30, 32)
         texto(pantalla, "Salida", 26, ajustes.PUERTA_ARRIBA - 4, x=ajustes.ANCHO - 48)
-        npc = self.hablando or self._npc_cercano()
-        if npc:
-            mensaje = npc.dialogo if self.hablando else "F: hablar"
-            self._dibujar_globo(pantalla, npc, mensaje)
+        if self.tablero_abierto:
+            self._dibujar_tablero(pantalla)
+            return
+        cercano = self._cercano()
+        if cercano:
+            self._dibujar_globo(pantalla, cercano, self._mensaje_de(cercano))
 
-    def _dibujar_globo(self, pantalla, npc, mensaje):
+    def _mensaje_de(self, cosa):
+        if cosa is self.hablando:
+            return cosa.dialogo
+        if cosa is self.tablero:
+            return "F: ver misiones"
+        if cosa is self.casa:
+            return "F: entrar" if self.partida.casa else "F: comprar"
+        return "F: hablar"
+
+    def _dibujar_globo(self, pantalla, cosa, mensaje):
         ancho, alto = fuente(26).size(mensaje)
         globo = pygame.Rect(0, 0, ancho + 24, alto + 14)
-        globo.midbottom = (npc.posicion.x, npc.zona.top - 8)
+        globo.midbottom = (cosa.posicion.x, cosa.zona.top - 8)
+        globo.right = min(globo.right, ajustes.ANCHO - 12)
         pygame.draw.rect(pantalla, ajustes.COLOR_FONDO, globo, border_radius=8)
         texto(pantalla, mensaje, 26, globo.centery, x=globo.centerx)
 
+    def _dibujar_tablero(self, pantalla):
+        panel = pygame.Rect(0, 0, 640, 390)
+        panel.center = pantalla.get_rect().center
+        pygame.draw.rect(pantalla, ajustes.COLOR_MADERA, panel, border_radius=10)
+        pygame.draw.rect(pantalla, ajustes.COLOR_FONDO, panel.inflate(-24, -24), border_radius=6)
+        texto(pantalla, "Tablero de misiones", 40, panel.top + 48)
+        for i, mision in enumerate(self.partida.misiones):
+            y = panel.top + 110 + i * 78
+            izquierda, derecha = panel.left + 45, panel.right - 45
+            imagen = fuente(30).render(mision.nombre, True, ajustes.COLOR_TEXTO)
+            pantalla.blit(imagen, (izquierda, y - 12))
+            imagen = fuente(28).render(f"{mision.premio} monedas", True, ajustes.COLOR_MONEDA)
+            pantalla.blit(imagen, imagen.get_rect(topright=(derecha, y - 12)))
+            barra = pygame.Rect(izquierda, y + 18, 380, 12)
+            pygame.draw.rect(pantalla, ajustes.COLOR_GRILLA, barra)
+            lleno = barra.width * mision.progreso / mision.meta
+            pygame.draw.rect(pantalla, ajustes.COLOR_STAMINA, (barra.x, barra.y, lleno, barra.height))
+            estado = f"{mision.progreso}/{mision.meta}   Hechas: {mision.veces}"
+            imagen = fuente(24).render(estado, True, ajustes.COLOR_TEXTO_SUAVE)
+            pantalla.blit(imagen, imagen.get_rect(midright=(derecha, barra.centery)))
+        texto(pantalla, "F para cerrar", 24, panel.bottom - 36, ajustes.COLOR_TEXTO_SUAVE)
+
+
+class Hogar(Escenario):
+    """El interior de la casa comprada."""
+
+    CAMA = pygame.Rect(90, 80, 110, 170)
+    MESA = pygame.Rect(690, 110, 150, 90)
+    SALIDA = pygame.Rect(430, 496, 100, 44)
+
+    def actualizar(self, dt):
+        super().actualizar(dt)
+        for mueble in (self.CAMA, self.MESA):
+            self.cubo.chocar(mueble)
+        if self.SALIDA.collidepoint(self.cubo.posicion):
+            self.motor.cambiar_escena(Aldea(self.motor, self.partida, Aldea.DESDE_CASA))
+
+    def dibujar_fondo(self, pantalla):
+        pantalla.fill(ajustes.COLOR_MADERA)
+        for y in range(0, ajustes.ALTO, 45):
+            pygame.draw.line(pantalla, ajustes.COLOR_CAMINO, (0, y), (ajustes.ANCHO, y), 2)
+        pygame.draw.rect(pantalla, ajustes.COLOR_CERCA, pantalla.get_rect(), 10)
+        pygame.draw.ellipse(pantalla, ajustes.COLOR_TECHO, (340, 190, 280, 160))
+        pygame.draw.rect(pantalla, ajustes.COLOR_CUBO, self.CAMA, border_radius=8)
+        pygame.draw.rect(pantalla, ajustes.COLOR_TEXTO, (105, 92, 80, 40), border_radius=8)
+        pygame.draw.rect(pantalla, ajustes.COLOR_CASA, self.MESA, border_radius=8)
+        pygame.draw.rect(pantalla, ajustes.COLOR_PASTO, self.SALIDA)
+        texto(pantalla, "Salida", 26, self.SALIDA.top - 16)
+        texto(pantalla, "Hogar", 30, 32)
+
 
 class Afueras(Escenario):
-    """Fuera de la aldea: oleadas de enemigos, cada una más grande que la anterior."""
+    """Fuera de la aldea: oleadas cada vez más grandes y un jefe cada 10.
+
+    La puerta a la aldea solo se abre en la oleada 0 y al superar la 5, 10, 15...
+    """
+
+    ALTURA_MONEDAS = 56
 
     def __init__(self, motor, partida):
         super().__init__(motor, partida)
         self.cubo.posicion.x = 90
         self.enemigos = []
-        self.oleada = 0
+        self.oleada = partida.oleada
+        self.en_pausa = True  # con la puerta abierta, esperando que empieces
         self.por_aparecer = 0
         self.espera_enemigo = 0.0
         self.descanso = 0.0
         self.muerto = False
-        self._siguiente_oleada()
+
+    def _es_de_jefe(self, oleada):
+        return oleada % ajustes.OLEADAS_POR_JEFE == 0
 
     def _siguiente_oleada(self):
+        self.en_pausa = False
         self.oleada += 1
-        self.por_aparecer = ajustes.ENEMIGOS_PRIMERA_OLEADA + ajustes.ENEMIGOS_POR_OLEADA * (self.oleada - 1)
         self.descanso = ajustes.DESCANSO_ENTRE_OLEADAS
+        if self._es_de_jefe(self.oleada):
+            self.por_aparecer = 1
+            self.anunciar("¡Viene un jefe!", ajustes.COLOR_ENEMIGO)
+            return
+        self.por_aparecer = ajustes.ENEMIGOS_PRIMERA_OLEADA + ajustes.ENEMIGOS_POR_OLEADA * (self.oleada - 1)
+
+    def _terminar_oleada(self):
+        if self.oleada % ajustes.OLEADAS_POR_DESCANSO == 0:
+            self.en_pausa = True
+            self.partida.oleada = self.oleada
+        else:
+            self._siguiente_oleada()
 
     def evento(self, evento):
-        if self.muerto and evento.type == pygame.KEYDOWN and evento.key in CONFIRMAR:
-            self.partida.nacer()
-            self.motor.cambiar_escena(Desconocido(self.motor, self.partida))
-        elif not self.muerto or (evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE):
+        tecla = evento.key if evento.type == pygame.KEYDOWN else None
+        if self.muerto:
+            if tecla in CONFIRMAR or tecla == pygame.K_ESCAPE:
+                self.partida.nacer()
+                self.motor.cambiar_escena(Desconocido(self.motor, self.partida))
+        elif tecla == pygame.K_f and self.en_pausa:
+            self._siguiente_oleada()
+        elif tecla == pygame.K_ESCAPE and not self.en_pausa:
+            self.anunciar("No puedes huir de una oleada")
+        else:
             super().evento(evento)
 
     def actualizar(self, dt):
@@ -253,24 +403,27 @@ class Afueras(Escenario):
             enemigo.actualizar(dt, self.cubo.posicion)
         separar(self.enemigos)
         self._resolver_ataques()
-        if any(enemigo.toca(self.cubo) for enemigo in self.enemigos):
-            self.cubo.recibir_dano()
+        for enemigo in self.enemigos:
+            enemigo.atacar(self.cubo)
         if self.cubo.vida <= 0:
             self._morir()
-        elif self.cubo.cruza_puerta(derecha=False):
-            self.motor.cambiar_escena(Aldea(self.motor, self.partida, desde_afueras=True))
+        elif self.en_pausa and self.cubo.cruza_puerta(derecha=False):
+            self.motor.cambiar_escena(Aldea(self.motor, self.partida, Aldea.DESDE_AFUERAS))
 
     def _actualizar_oleada(self, dt):
+        if self.en_pausa:
+            return
         if self.descanso > 0:
             self.descanso -= dt
         elif self.por_aparecer > 0:
             self.espera_enemigo -= dt
             if self.espera_enemigo <= 0:
-                self.enemigos.append(Enemigo(self.oleada))
+                clase = Jefe if self._es_de_jefe(self.oleada) else Enemigo
+                self.enemigos.append(clase(self.oleada))
                 self.por_aparecer -= 1
                 self.espera_enemigo = ajustes.TIEMPO_ENTRE_ENEMIGOS
         elif not self.enemigos:
-            self._siguiente_oleada()
+            self._terminar_oleada()
 
     def _resolver_ataques(self):
         for enemigo in self.enemigos:
@@ -280,6 +433,9 @@ class Afueras(Escenario):
                 if bola.activa and enemigo.vida > 0 and bola.toca(enemigo):
                     enemigo.recibir_dano(ajustes.ENERGIA_DANO, bola.direccion)
                     bola.activa = False
+        ganadas = sum(self.partida.registrar_derrota(e.tipo) for e in self.enemigos if e.vida <= 0)
+        if ganadas:
+            self.anunciar(f"Misión cumplida: +{ganadas} monedas", ajustes.COLOR_MONEDA)
         self.enemigos = [enemigo for enemigo in self.enemigos if enemigo.vida > 0]
         self.bolas = [bola for bola in self.bolas if bola.activa]
 
@@ -294,7 +450,8 @@ class Afueras(Escenario):
         for y in range(0, ajustes.ALTO, 40):
             pygame.draw.line(pantalla, ajustes.COLOR_GRILLA, (0, y), (ajustes.ANCHO, y))
         alto_puerta = ajustes.PUERTA_ABAJO - ajustes.PUERTA_ARRIBA
-        pygame.draw.rect(pantalla, ajustes.COLOR_CAMINO, (0, ajustes.PUERTA_ARRIBA, 10, alto_puerta))
+        color = ajustes.COLOR_CAMINO if self.en_pausa else ajustes.COLOR_CERCA
+        pygame.draw.rect(pantalla, color, (0, ajustes.PUERTA_ARRIBA, 10, alto_puerta))
         for enemigo in self.enemigos:
             enemigo.dibujar(pantalla)
 
@@ -304,9 +461,24 @@ class Afueras(Escenario):
             color = ajustes.COLOR_ENEMIGO if i < self.cubo.vida else ajustes.COLOR_GRILLA
             pygame.draw.rect(pantalla, color, (20 + i * 28, 20, 20, 20), border_radius=4)
         texto(pantalla, f"Oleada {self.oleada}", 30, 30)
-        texto(pantalla, "Aldea", 26, ajustes.PUERTA_ARRIBA - 16, x=40)
+        letrero = "Aldea" if self.en_pausa else "Cerrado"
+        texto(pantalla, letrero, 26, ajustes.PUERTA_ARRIBA - 16, x=48)
+        if self.en_pausa:
+            aviso = " (JEFE)" if self._es_de_jefe(self.oleada + 1) else ""
+            texto(pantalla, f"F: empezar oleada {self.oleada + 1}{aviso}", 32, 440)
+        for enemigo in self.enemigos:
+            if isinstance(enemigo, Jefe):
+                self._dibujar_vida_jefe(pantalla, enemigo)
         if self.muerto:
             self._dibujar_muerte(pantalla)
+
+    def _dibujar_vida_jefe(self, pantalla, jefe):
+        barra = pygame.Rect(230, ajustes.ALTO - 32, 500, 16)
+        pygame.draw.rect(pantalla, ajustes.COLOR_VACIO, barra)
+        lleno = barra.width * jefe.vida / jefe.vida_maxima
+        pygame.draw.rect(pantalla, ajustes.COLOR_ENEMIGO, (barra.x, barra.y, lleno, barra.height))
+        pygame.draw.rect(pantalla, ajustes.COLOR_TEXTO_SUAVE, barra, 1)
+        texto(pantalla, "JEFE", 26, barra.top - 14)
 
     def _dibujar_muerte(self, pantalla):
         velo = pygame.Surface(pantalla.get_size())

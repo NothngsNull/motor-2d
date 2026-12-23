@@ -1,9 +1,17 @@
-"""Personajes de la aldea. Por ahora están quietos y solo dicen una frase."""
+"""Personajes y lugares de la aldea. Por ahora están quietos y solo dicen una frase."""
 
 import pygame
 from pygame.math import Vector2
 
 import ajustes
+
+
+class Lugar:
+    """Un punto de la aldea con el que se interactúa usando F."""
+
+    def __init__(self, zona):
+        self.zona = zona
+        self.posicion = Vector2(zona.center)
 
 
 class Npc:

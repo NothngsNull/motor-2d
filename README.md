@@ -23,8 +23,8 @@ Si ya tienes instalado el `pygame` clásico, desinstálalo antes
 | Dos toques rápidos a una dirección, o Shift izquierdo | Dash (no recibes daño mientras dura) |
 | E o clic izquierdo | Golpe hacia el mouse |
 | Q | Bola de energía hacia el mouse, si tienes magia |
-| F | Hablar con un NPC cercano |
-| Esc | Volver a ???; en ???, salir |
+| F | Hablar, ver misiones, comprar o entrar a la casa, empezar una oleada |
+| Esc | Volver a ??? (no durante una oleada); en ???, salir |
 
 ## Stamina y mana
 
@@ -37,21 +37,31 @@ pone roja y la acción no sale.
 - **???**: donde apareces al empezar y después de morir. Tiene el portal a Mundo
   y un altar de desarrollo que te da la magia al pisarlo.
 - **Mundo**: apareces en la aldea, con casas y NPC. Al salir por la derecha llegas
-  a las afueras, con oleadas de enemigos cada vez más grandes. Por la izquierda
-  vuelves a la aldea, pero las oleadas empiezan de nuevo.
+  a las afueras, con oleadas de enemigos cada vez más grandes. La puerta para
+  volver solo está abierta en la oleada 0 y al superar la 5, 10, 15... Al regresar
+  sigues desde ese descanso. Si mueres, vuelves a la oleada 0.
+- **Jefe**: aparece cada 10 oleadas. Cuando se llena el círculo rojo, mata de un
+  golpe a quien esté dentro. Sal del círculo o crúzalo con un dash.
+- **Hogar**: se desbloquea al comprar la casa en venta de la aldea.
+
+## Misiones y dinero
+
+El tablero de la aldea muestra las misiones. Todas están activas, pagan solas al
+completarse y se repiten. Las monedas, la casa y las misiones se conservan al morir.
 
 Cada muerte es un renacimiento: vuelves a ??? y se sortea otra vez si naces con
-magia (15 %) o sin ella. Las muertes se cuentan hasta que cierras el juego.
+magia (15 %) o sin ella. Todo se borra al cerrar el juego.
 
 ## Archivos
 
 - `ajustes.py`: todos los números y colores. Empieza a experimentar por aquí.
-- `escenas.py`: escenarios, oleadas y pantalla de muerte.
+- `escenas.py`: escenarios, oleadas, tablero y pantalla de muerte.
 - `cubo.py`: movimiento, dash, golpe, vida, stamina y mana.
-- `enemigo.py`: el enemigo que te persigue.
-- `npc.py`: los personajes de la aldea.
+- `enemigo.py`: el enemigo común y el jefe.
+- `misiones.py`: la lista de misiones y sus premios.
+- `npc.py`: los personajes y lugares de la aldea.
 - `magia.py`: la bola de energía.
-- `partida.py`: muertes, generación y magia.
+- `partida.py`: muertes, magia, monedas, casa y oleada alcanzada.
 - `motor.py`: ventana y bucle principal.
 - `main.py`: arranca el juego.
 
