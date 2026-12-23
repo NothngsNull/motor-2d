@@ -40,7 +40,10 @@ GOLPE_DANO = 1
 GOLPE_EMPUJE = 520
 
 # Magia de energía
-PROBABILIDAD_MAGIA = 0.15  # de nacer con ella: 0.15 = 15 %
+PROBABILIDAD_MAGIA = 0.15  # de nacer con ella despierta: 0.15 = 15 %
+PROBABILIDAD_MANA_DORMIDO = 0.50  # de nacer con mana sin despertar; el resto nace sin mana
+PROBABILIDAD_DESPERTAR = 0.25  # con mana dormido, cada vez que quedas con 1 de vida
+PRECIO_DESPERTAR = 150  # lo que cobra la vidente
 ENERGIA_VELOCIDAD = 260
 ENERGIA_RADIO = 14
 ENERGIA_DANO = 3
@@ -57,7 +60,7 @@ ENEMIGOS_POR_OLEADA = 2  # cuántos más aparecen en cada oleada
 TIEMPO_ENTRE_ENEMIGOS = 0.5
 DESCANSO_ENTRE_OLEADAS = 2.0
 OLEADAS_POR_DESCANSO = 5  # en la 0, 5, 10... se abre la puerta a la aldea
-OLEADA_INICIAL = 0  # pon 9 para que la primera oleada sea la del jefe
+OLEADA_INICIAL = 0  # pon 9 para ir directo al jefe (se aplica al morir o en partida nueva)
 
 # Jefe
 OLEADAS_POR_JEFE = 10
@@ -70,7 +73,7 @@ JEFE_RADIO_GOLPE = 150
 JEFE_DESCANSO = 1.1
 
 # Dinero
-MONEDAS_INICIALES = 0
+MONEDAS_INICIALES = 0  # solo en partida nueva
 PRECIO_CASA = 300
 
 # Lugares de "???" (posición en la pantalla)

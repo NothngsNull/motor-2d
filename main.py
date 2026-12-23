@@ -7,8 +7,12 @@ from partida import Partida
 
 def main():
     motor = Motor()
-    motor.cambiar_escena(Desconocido(motor, Partida()))
-    motor.ejecutar()
+    partida = Partida.cargar()
+    motor.cambiar_escena(Desconocido(motor, partida, recien_nacido=partida.nueva))
+    try:
+        motor.ejecutar()
+    finally:
+        partida.guardar()
 
 
 if __name__ == "__main__":

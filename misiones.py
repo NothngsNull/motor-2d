@@ -5,7 +5,8 @@ JEFE = "jefe"
 
 
 class Mision:
-    def __init__(self, nombre, objetivo, meta, premio):
+    def __init__(self, clave, nombre, objetivo, meta, premio):
+        self.clave = clave  # la identifica en el guardado: no la cambies
         self.nombre = nombre
         self.objetivo = objetivo  # qué hay que derrotar: ENEMIGO o JEFE
         self.meta = meta
@@ -16,7 +17,7 @@ class Mision:
 
 def crear_misiones():
     return [
-        Mision("Derrota 10 enemigos", ENEMIGO, 10, 30),
-        Mision("Derrota 30 enemigos", ENEMIGO, 30, 120),
-        Mision("Derrota a un jefe", JEFE, 1, 500),
+        Mision("enemigos_10", "Derrota 10 enemigos", ENEMIGO, 10, 30),
+        Mision("enemigos_30", "Derrota 30 enemigos", ENEMIGO, 30, 120),
+        Mision("jefe_1", "Derrota a un jefe", JEFE, 1, 500),
     ]

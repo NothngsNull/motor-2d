@@ -2,6 +2,7 @@
 
 La casa que se compra en la aldea lleva al Hogar."""
 
+import random
 from functools import lru_cache
 
 import pygame
@@ -40,6 +41,7 @@ class Escenario:
         self.espera_energia = 0.0
         self.mensaje = ""
         self.color_mensaje = ajustes.COLOR_TEXTO
+        partida.guardar()  # se guarda cada vez que cambias de lugar
         self.mensaje_restante = 0.0
 
     def evento(self, evento):
@@ -128,7 +130,7 @@ class Desconocido(Escenario):
     def actualizar(self, dt):
         super().actualizar(dt)
         if not self.partida.magia and self._pisa(ajustes.ALTAR_MAGIA):
-            self.partida.magia = True
+            self.partida.despertar_magia()
             self.anunciar("¡Has despertado magia!", ajustes.COLOR_ENERGIA)
         if self._pisa(ajustes.PORTAL_MUNDO):
             self.motor.cambiar_escena(Aldea(self.motor, self.partida))
@@ -174,13 +176,14 @@ class Aldea(Escenario):
         puerta = pygame.Rect(0, 0, 28, 38)
         puerta.midbottom = self.CASA_EN_VENTA.midbottom
         self.casa = Lugar(puerta)
+        self.vidente = Npc(760, 400, ajustes.COLOR_ENERGIA, nombre="Vidente")
         # Para darle una frase propia a un NPC: Npc(x, y, color, "Hola")
         self.npcs = [
             Npc(340, 190, (240, 200, 90)),
             Npc(215, 310, (120, 210, 140)),
             Npc(620, 185, (240, 150, 190)),
             Npc(395, 400, (235, 150, 90)),
-            Npc(760, 400, (170, 180, 240)),
+            self.vidente,
         ]
         self.hablando = None
 
@@ -204,6 +207,8 @@ class Aldea(Escenario):
     def _interactuar(self):
         cercano = self._cercano()
         if self.hablando:
+            if self.hablando is self.vidente and self.partida.mana_dormido:
+                self._pagar_despertar()
             self.hablando = None
         elif cercano is self.tablero:
             self.tablero_abierto = True
@@ -211,6 +216,23 @@ class Aldea(Escenario):
             self._usar_casa()
         else:
             self.hablando = cercano
+
+    def _pagar_despertar(self):
+        faltan = ajustes.PRECIO_DESPERTAR - self.partida.monedas
+        if faltan > 0:
+            self.anunciar(f"Te faltan {faltan} monedas")
+            return
+        self.partida.monedas -= ajustes.PRECIO_DESPERTAR
+        self.partida.despertar_magia()
+        self.partida.guardar()
+        self.anunciar("¡Has despertado magia!", ajustes.COLOR_ENERGIA)
+
+    def _dialogo_vidente(self):
+        if self.partida.magia:
+            return "Tu mana ya está despierto"
+        if self.partida.mana_dormido:
+            return f"Tienes mana dormido. F: despertarlo ({ajustes.PRECIO_DESPERTAR} monedas)"
+        return "No naciste con mana"
 
     def _usar_casa(self):
         faltan = ajustes.PRECIO_CASA - self.partida.monedas
@@ -221,6 +243,7 @@ class Aldea(Escenario):
         else:
             self.partida.monedas -= ajustes.PRECIO_CASA
             self.partida.casa = True
+            self.partida.guardar()
             self.anunciar("¡Hogar desbloqueado!", ajustes.COLOR_MONEDA)
 
     def actualizar(self, dt):
@@ -262,6 +285,8 @@ class Aldea(Escenario):
         texto(pantalla, "Misiones", 24, tablero.top - 14, x=tablero.centerx)
         for npc in self.npcs:
             npc.dibujar(pantalla)
+            if npc.nombre:
+                texto(pantalla, npc.nombre, 24, npc.zona.top - 12, x=npc.posicion.x)
 
     def dibujar(self, pantalla):
         super().dibujar(pantalla)
@@ -276,7 +301,7 @@ class Aldea(Escenario):
 
     def _mensaje_de(self, cosa):
         if cosa is self.hablando:
-            return cosa.dialogo
+            return self._dialogo_vidente() if cosa is self.vidente else cosa.dialogo
         if cosa is self.tablero:
             return "F: ver misiones"
         if cosa is self.casa:
@@ -378,6 +403,7 @@ class Afueras(Escenario):
         if self.oleada % ajustes.OLEADAS_POR_DESCANSO == 0:
             self.en_pausa = True
             self.partida.oleada = self.oleada
+            self.partida.guardar()
         else:
             self._siguiente_oleada()
 
@@ -385,7 +411,6 @@ class Afueras(Escenario):
         tecla = evento.key if evento.type == pygame.KEYDOWN else None
         if self.muerto:
             if tecla in CONFIRMAR or tecla == pygame.K_ESCAPE:
-                self.partida.nacer()
                 self.motor.cambiar_escena(Desconocido(self.motor, self.partida))
         elif tecla == pygame.K_f and self.en_pausa:
             self._siguiente_oleada()
@@ -403,8 +428,11 @@ class Afueras(Escenario):
             enemigo.actualizar(dt, self.cubo.posicion)
         separar(self.enemigos)
         self._resolver_ataques()
+        vida_antes = self.cubo.vida
         for enemigo in self.enemigos:
             enemigo.atacar(self.cubo)
+        if self.cubo.vida == 1 and vida_antes > 1:
+            self._intentar_despertar()
         if self.cubo.vida <= 0:
             self._morir()
         elif self.en_pausa and self.cubo.cruza_puerta(derecha=False):
@@ -439,9 +467,22 @@ class Afueras(Escenario):
         self.enemigos = [enemigo for enemigo in self.enemigos if enemigo.vida > 0]
         self.bolas = [bola for bola in self.bolas if bola.activa]
 
+    def _intentar_despertar(self):
+        """A punto de morir, el mana dormido puede despertar."""
+        if self.partida.mana_dormido and random.random() < ajustes.PROBABILIDAD_DESPERTAR:
+            self.partida.despertar_magia()
+            self.anunciar("¡Has despertado magia!", ajustes.COLOR_ENERGIA)
+
     def _morir(self):
         self.muerto = True
         self.partida.muertes += 1
+        # Se renace aquí mismo para que cerrar el juego no evite la muerte.
+        self.partida.nacer()
+        self.partida.guardar()
+
+    def _dibujar_barras(self, pantalla):
+        if not self.muerto:  # la barra de mana delataría cómo renaciste
+            super()._dibujar_barras(pantalla)
 
     def dibujar_fondo(self, pantalla):
         pantalla.fill(ajustes.COLOR_FONDO)

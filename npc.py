@@ -15,10 +15,11 @@ class Lugar:
 
 
 class Npc:
-    def __init__(self, x, y, color, dialogo="[desarrollo]"):
+    def __init__(self, x, y, color, dialogo="[desarrollo]", nombre=""):
         self.posicion = Vector2(x, y)
         self.color = color
         self.dialogo = dialogo
+        self.nombre = nombre
         self.zona = pygame.Rect(0, 0, ajustes.TAMANO_NPC, ajustes.TAMANO_NPC)
         self.zona.center = (x, y)
 

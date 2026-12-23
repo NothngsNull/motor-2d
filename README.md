@@ -50,7 +50,17 @@ El tablero de la aldea muestra las misiones. Todas están activas, pagan solas a
 completarse y se repiten. Las monedas, la casa y las misiones se conservan al morir.
 
 Cada muerte es un renacimiento: vuelves a ??? y se sortea otra vez si naces con
-magia (15 %) o sin ella. Todo se borra al cerrar el juego.
+magia (15 %), con mana dormido (50 %) o sin mana (35 %).
+
+La vidente de la aldea te dice cómo naciste. Si tu mana está dormido, puede
+despertarlo por 150 monedas. También puede despertar solo (25 %) cuando quedas con
+1 de vida.
+
+## Guardado
+
+La partida se guarda sola en `guardado.json`, en esta carpeta: al cambiar de lugar,
+al llegar a un descanso, al comprar, al morir y al cerrar el juego. Siempre
+apareces en ???. Para empezar de cero, cierra el juego y borra ese archivo.
 
 ## Archivos
 
@@ -61,7 +71,7 @@ magia (15 %) o sin ella. Todo se borra al cerrar el juego.
 - `misiones.py`: la lista de misiones y sus premios.
 - `npc.py`: los personajes y lugares de la aldea.
 - `magia.py`: la bola de energía.
-- `partida.py`: muertes, magia, monedas, casa y oleada alcanzada.
+- `partida.py`: el progreso y su guardado: muertes, magia, monedas, casa y oleada alcanzada.
 - `motor.py`: ventana y bucle principal.
 - `main.py`: arranca el juego.
 
